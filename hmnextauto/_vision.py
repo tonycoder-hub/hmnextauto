@@ -30,6 +30,29 @@ def _require_cv2():
         ) from e
 
 
+def _imread(path: str, flag: int):
+    """
+    Decode an image from file bytes (PNG / JPEG / ...), independent of suffix.
+
+    ``cv2.imread`` uses the C runtime ``fopen`` and fails on Windows paths that
+    contain non-ASCII characters; ``np.fromfile`` + ``cv2.imdecode`` reads by
+    content so ``.jpg`` / ``.jpeg`` / ``.png`` (and mismatched extensions) work.
+    """
+    cv2 = _require_cv2()
+    import numpy as np  # type: ignore
+
+    try:
+        data = np.fromfile(path, dtype=np.uint8)
+    except OSError as e:
+        raise FileNotFoundError(f"Cannot read image: {path}") from e
+    if data.size == 0:
+        raise FileNotFoundError(f"Cannot read image: {path}")
+    img = cv2.imdecode(data, flag)
+    if img is None:
+        raise FileNotFoundError(f"Cannot read image: {path}")
+    return img
+
+
 def find_image(
     screenshot_path: str,
     template_path: str,
@@ -57,15 +80,15 @@ def find_image(
     cv2 = _require_cv2()
     import numpy as np  # type: ignore
 
-    # Read images
     flag = cv2.IMREAD_GRAYSCALE if grayscale else cv2.IMREAD_COLOR
-    screenshot = cv2.imread(screenshot_path, flag)
-    template = cv2.imread(template_path, flag)
-    
-    if screenshot is None:
-        raise FileNotFoundError(f"Cannot read screenshot: {screenshot_path}")
-    if template is None:
-        raise FileNotFoundError(f"Cannot read template: {template_path}")
+    try:
+        screenshot = _imread(screenshot_path, flag)
+    except FileNotFoundError as e:
+        raise FileNotFoundError(f"Cannot read screenshot: {screenshot_path}") from e
+    try:
+        template = _imread(template_path, flag)
+    except FileNotFoundError as e:
+        raise FileNotFoundError(f"Cannot read template: {template_path}") from e
 
     h, w = template.shape[:2]
     best_match = None
@@ -133,9 +156,10 @@ def find_color(
     cv2 = _require_cv2()
     import numpy as np  # type: ignore
 
-    img = cv2.imread(screenshot_path, cv2.IMREAD_COLOR)
-    if img is None:
-        raise FileNotFoundError(f"Cannot read screenshot: {screenshot_path}")
+    try:
+        img = _imread(screenshot_path, cv2.IMREAD_COLOR)
+    except FileNotFoundError as e:
+        raise FileNotFoundError(f"Cannot read screenshot: {screenshot_path}") from e
 
     bgr = np.array([rgb[2], rgb[1], rgb[0]], dtype=np.int16)
     tol = int(max(0, min(255, tolerance)))

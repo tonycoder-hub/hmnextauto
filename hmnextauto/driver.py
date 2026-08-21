@@ -1257,7 +1257,7 @@ class Driver:
         Screenshot -> template match -> click (OpenCV).
         
         Args:
-            template_path: Path to template image to find
+            template_path: Path to template image to find (``.png`` / ``.jpg`` / ``.jpeg``; decoded by content)
             threshold: Matching threshold (0.0-1.0), default 0.85
             grayscale: Whether to use grayscale matching (faster)
             method: Screenshot method ("screenCap" or "snapshot_display")
@@ -1271,7 +1271,7 @@ class Driver:
             bool: True if found and clicked, False otherwise
             Or tuple (bool, MatchResult) if return_result=True
         """
-        from ._vision import find_image, MatchResult, _require_cv2
+        from ._vision import find_image, MatchResult, _require_cv2, _imread
 
         shot = self._temp_screenshot(method=method)
         try:
@@ -1302,8 +1302,7 @@ class Driver:
         if draw_box:
             try:
                 cv2 = _require_cv2()
-                # Read the screenshot
-                img = cv2.imread(shot)
+                img = _imread(shot, cv2.IMREAD_COLOR)
                 if img is not None:
                     # Draw rectangle (green color, 2px thickness)
                     cv2.rectangle(img, (r.x, r.y), (r.x + r.w, r.y + r.h), (0, 255, 0), 2)

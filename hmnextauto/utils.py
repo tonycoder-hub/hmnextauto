@@ -102,7 +102,13 @@ def _jpeg_size(path: str) -> Tuple[int, int]:
             seg_len = struct.unpack(">H", ln)[0]
             if seg_len < 2:
                 break
-            if marker in (0xC0, 0xC2):  # SOF0 / SOF2
+            # SOF0–SOF3 / SOF5–SOF7 / SOF9–SOF11 / SOF13–SOF15
+            if marker in (
+                0xC0, 0xC1, 0xC2, 0xC3,
+                0xC5, 0xC6, 0xC7,
+                0xC9, 0xCA, 0xCB,
+                0xCD, 0xCE, 0xCF,
+            ):
                 f.read(1)  # precision
                 h, w = struct.unpack(">HH", f.read(4))
                 return int(w), int(h)
@@ -113,7 +119,17 @@ def _jpeg_size(path: str) -> Tuple[int, int]:
 def image_size(path: str) -> Tuple[int, int]:
     """
     Return (width, height) for PNG/JPEG without third-party dependencies.
+
+    Format is detected from magic bytes first so a JPEG saved as ``.png``
+    (this library's default ``snapshot_display`` screenshot) still works,
+    as do ``.jpg`` / ``.jpeg`` / ``.png`` suffixes.
     """
+    with open(path, "rb") as f:
+        head = f.read(8)
+    if head.startswith(b"\x89PNG\r\n\x1a\n"):
+        return _png_size(path)
+    if head.startswith(b"\xff\xd8"):
+        return _jpeg_size(path)
     p = str(path).lower()
     if p.endswith(".png"):
         return _png_size(path)
